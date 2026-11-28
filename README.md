@@ -1,0 +1,69 @@
+# Math Temple
+
+A gentle jungle escape for practising middle-school maths. Play at
+https://xcorail.github.io/math-temple-run/.
+
+Jump over fallen stones with **Space**, **Up**, or the touch **Jump** button.
+**P** or **Escape** pauses the race. Each trail has four untimed puzzle gates:
+the runner and danger stop completely while answering. Correct steps give a
+forward boost and more breathing room; wrong steps cause a brief slowdown.
+Every run ends with a worked review of all missed steps, even when you lose or
+end the run early. Six freely selectable trails cover one-step equations,
+two-step equations, fraction addition/subtraction, mixed practice, substitution,
+and elimination. There are no accounts, backend, analytics, or external fonts.
+Only completed trail IDs are saved in device-local storage; answers are not stored.
+
+## Development
+
+Node 24 LTS and npm:
+
+```sh
+npm ci
+npm run dev
+npm test
+npm run lint
+npm run build
+```
+
+For full desktop/phone gameplay checks: `npx playwright install chromium`, then
+`npm run test:browser`. These verify every trail, pause behaviour, malformed input,
+guided mistakes, and loss reviews using the actual UI.
+
+Open the local URL printed by Vite (including `/math-temple-run/`).
+The app uses React, TypeScript, Vite, plain CSS, and an original canvas scene.
+Keeping the dependencies small makes this static game easy to maintain.
+
+## Add classroom challenges
+
+- `src/math.ts`: a `Problem` has a displayed equation and ordered `Step`s.
+  Each step supplies a prompt, one label per input, rational expected answers,
+  and worked explanation lines. Use `rational(n, d)` to normalise answers.
+  Never evaluate answer strings as JavaScript.
+- Add a generator and a `Level` to `levels`. Guided problems can have multiple
+  steps; later challenges use a final answer or separate x and y inputs.
+  A generator accepts an optional random function for reproducible tests.
+- Fractions are checked exactly in reduced rational form, including signed
+  denominators and exact decimals. Malformed input (including denominator zero)
+  prompts correction without counting a mistake. Repeating decimals should be
+  entered as fractions, not rounded approximations.
+- Add seeded cases to `tests/math.test.ts` that independently verify each
+  generated solution against the displayed equation, plus edge-case answer checks.
+- `src/game.ts` owns race physics and checkpoint timing; `src/Scene.tsx` draws
+  scenery; `src/App.tsx` connects questions, controls, and reviews. Gameplay tests
+  live in `tests/game.test.ts`. Learning content does not need physics changes.
+
+## GitHub Pages
+
+In repository **Settings → Pages**, choose **GitHub Actions** as the source.
+The Pages workflow tests and builds each push to `main`, then publishes `dist`.
+Its run provides the actual deployment URL. `vite.config.ts` sets the project
+base path; update it when changing the repository name.
+
+## First-version scope
+
+Equations use integer solutions and nonzero positive coefficients; fractions
+include negative results, and systems have unique integer solutions. Each run
+practises a selected trail; escaping offers the next trail. All trails remain
+open for classroom flexibility. Reviews are in-memory until a new run or reload.
+The moving game can be paused at any time; reduced-motion settings remove
+decorative transitions, not the gameplay itself.

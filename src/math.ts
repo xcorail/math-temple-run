@@ -1,0 +1,165 @@
+export type Rational = { n: number; d: number }
+export type Step = {
+  prompt: string
+  labels: string[]
+  answers: Rational[]
+  explanation: string[]
+}
+export type Problem = { title: string; equation: string; steps: Step[] }
+export type Level = {
+  id: string
+  name: string
+  subtitle: string
+  guided: boolean
+  generate: (random?: () => number) => Problem
+}
+
+export function gcd(a: number, b: number): number {
+  return b === 0 ? Math.abs(a) : gcd(b, a % b)
+}
+export function rational(n: number, d = 1): Rational {
+  if (!Number.isSafeInteger(n) || !Number.isSafeInteger(d) || d === 0) {
+    throw new Error('A rational needs safe integers and a nonzero denominator.')
+  }
+  const divisor = gcd(n, d) * Math.sign(d)
+  return { n: n / divisor, d: d / divisor }
+}
+export function format(value: Rational): string {
+  return value.d === 1 ? `${value.n}` : `${value.n}/${value.d}`
+}
+export function parseAnswer(input: string): Rational | null {
+  const text = input.trim().replaceAll('−', '-')
+  const fraction = /^([+-]?\d{1,8})\s*\/\s*([+-]?\d{1,8})$/.exec(text)
+  if (fraction) {
+    const d = Number(fraction[2])
+    return d === 0 ? null : rational(Number(fraction[1]), d)
+  }
+  if (!/^[+-]?(?:\d{1,8}(?:\.\d{1,6})?|\.\d{1,6})$/.test(text)) return null
+  const places = text.includes('.') ? text.split('.')[1].length : 0
+  const d = 10 ** places
+  return rational(Math.round(Number(text) * d), d)
+}
+export function checkAnswers(inputs: string[], expected: Rational[]): 'invalid' | 'correct' | 'wrong' {
+  if (inputs.length !== expected.length) return 'invalid'
+  const parsed = inputs.map(parseAnswer)
+  if (parsed.some(value => value === null)) return 'invalid'
+  return parsed.every((value, i) => value?.n === expected[i].n && value?.d === expected[i].d)
+    ? 'correct' : 'wrong'
+}
+const integer = (random: () => number, min: number, max: number) =>
+  min + Math.floor(random() * (max - min + 1))
+const signed = (n: number) => n < 0 ? `- ${Math.abs(n)}` : `+ ${n}`
+const step = (prompt: string, answer: number, explanation: string[]): Step =>
+  ({ prompt, labels: ['Answer'], answers: [rational(answer)], explanation })
+
+function equation(random: () => number, multi: boolean, guided: boolean): Problem {
+  const x = integer(random, -6, 9)
+  const a = multi ? integer(random, 2, 6) : 1
+  const b = integer(random, 2, 12) * (random() < .5 ? -1 : 1)
+  const c = a * x + b
+  const expression = `${a === 1 ? '' : a}x ${signed(b)} = ${c}`
+  const explanation = [
+    `${b > 0 ? 'Subtract' : 'Add'} ${Math.abs(b)} on BOTH sides: ${a === 1 ? '' : a}x = ${c} ${signed(-b)} = ${a * x}.`,
+    ...(multi ? [`Divide BOTH sides by ${a}: x = ${a * x}/${a} = ${x}.`] : []),
+    `Check: ${a} × (${x}) ${signed(b)} = ${c}.`,
+  ]
+  return {
+    title: multi ? 'Undo addition, then multiplication' : 'Keep the equation balanced',
+    equation: expression,
+    steps: guided && multi ? [
+      step(`First undo ${b > 0 ? 'addition' : 'subtraction'} on both sides. ${a}x = ?`,
+        a * x, [explanation[0]]),
+      step(`Now ${a}x = ${a * x}. Divide both sides by ${a}. What is x?`, x, explanation),
+    ] : [step(`What is x? ${guided ? `Undo ${b > 0 ? 'addition by subtracting' : 'subtraction by adding'} ${Math.abs(b)} on both sides.` : ''}`, x, explanation)],
+  }
+}
+function multiply(random: () => number): Problem {
+  const x = integer(random, -8, 9)
+  const a = integer(random, 2, 8)
+  const divide = random() < .5
+  return {
+    title: divide ? 'Undo division' : 'Undo multiplication',
+    equation: divide ? `x/${a} = ${x}` : `${a}x = ${a * x}`,
+    steps: [step(
+      divide ? `Multiply both sides by ${a}. What is x?` : `Divide both sides by ${a}. What is x?`,
+      divide ? x * a : x,
+      divide ? [`Multiply BOTH sides by ${a}: x = ${x} × ${a} = ${x * a}.`, `Check: ${x * a}/${a} = ${x}.`]
+        : [`Divide BOTH sides by ${a}: x = ${a * x}/${a} = ${x}.`, `Check: ${a} × (${x}) = ${a * x}.`],
+    )],
+  }
+}
+function fraction(random: () => number, guided: boolean): Problem {
+  const b = integer(random, 2, 8)
+  let d = integer(random, 2, 8)
+  if (d === b) d = b === 8 ? 3 : b + 1
+  const a = integer(random, 1, b - 1)
+  const c = integer(random, 1, d - 1)
+  const subtract = random() < .5
+  const denominator = b * d / gcd(b, d)
+  const left = a * denominator / b
+  const right = c * denominator / d
+  const numerator = left + (subtract ? -right : right)
+  const result = rational(numerator, denominator)
+  const explanation = [
+    `A common denominator is ${denominator}. Multiply each numerator AND denominator by the same number.`,
+    `${a}/${b} = ${left}/${denominator}; ${c}/${d} = ${right}/${denominator}.`,
+    `${left}/${denominator} ${subtract ? '-' : '+'} ${right}/${denominator} = ${numerator}/${denominator}. Keep the denominator; ${subtract ? 'subtract' : 'add'} the numerators.`,
+    `Simplify if possible: ${format(result)}. Equivalent fractions are also correct.`,
+  ]
+  return {
+    title: 'Find a common denominator',
+    equation: `${a}/${b} ${subtract ? '-' : '+'} ${c}/${d}`,
+    steps: [
+      ...(guided ? [step(`Use denominator ${denominator}. ${a}/${b} = ?/${denominator}. Enter the missing numerator.`, left, explanation.slice(0, 2))] : []),
+      { prompt: 'What is the result? Enter a fraction or an exact decimal.',
+        labels: ['Result'], answers: [result], explanation },
+    ],
+  }
+}
+function system(random: () => number, elimination: boolean): Problem {
+  const x = integer(random, -5, 8)
+  const y = integer(random, -5, 8)
+  const a = integer(random, 2, 5)
+  const b = integer(random, 1, 5)
+  const c = a * x + b * y
+  const sum = x + y
+  const offset = y - x
+  const second = a * x - b * y
+  return {
+    title: elimination ? 'Solve by elimination' : 'Solve by substitution',
+    equation: elimination ? `${a}x + ${b}y = ${c}\n${a}x - ${b}y = ${second}`
+      : `y = x ${signed(offset)}\nx + y = ${sum}`,
+    steps: [{
+      prompt: elimination ? 'Add the equations to eliminate y, then find both unknowns.'
+        : 'Substitute the expression for y into the second equation, then find both unknowns.',
+      labels: ['x', 'y'], answers: [rational(x), rational(y)],
+      explanation: elimination ? [
+        `Add the equations: ${2 * a}x = ${c} + (${second}) = ${2 * a * x}. The y terms cancel.`,
+        `Divide by ${2 * a}: x = ${x}.`,
+        `Substitute into the first equation: ${a} × (${x}) + ${b}y = ${c}.`,
+        `${b}y = ${c} - (${a * x}) = ${b * y}; divide by ${b}: y = ${y}.`,
+        `Check both: ${a * x} + (${b * y}) = ${c}; ${a * x} - (${b * y}) = ${second}.`,
+      ] : [
+        `Replace y in x + y = ${sum}: x + (x ${signed(offset)}) = ${sum}.`,
+        `Combine like terms: 2x ${signed(offset)} = ${sum}.`,
+        `Undo the constant: 2x = ${sum} ${signed(-offset)} = ${2 * x}. Divide by 2: x = ${x}.`,
+        `Use y = x ${signed(offset)}: y = ${x} ${signed(offset)} = ${y}.`,
+        `Check: ${x} + (${y}) = ${sum}; ${y} = ${x} ${signed(offset)}.`,
+      ],
+    }],
+  }
+}
+export const levels: Level[] = [
+  { id: 'balance', name: 'The vine trail', subtitle: 'One-step equations', guided: true,
+    generate: (r = Math.random) => r() < .5 ? equation(r, false, true) : multiply(r) },
+  { id: 'equations', name: 'The stone stairway', subtitle: 'Two-step equations', guided: true,
+    generate: (r = Math.random) => equation(r, true, true) },
+  { id: 'fractions', name: 'The river crossing', subtitle: 'Fractions, step by step', guided: true,
+    generate: (r = Math.random) => fraction(r, true) },
+  { id: 'mixed', name: 'The hidden chamber', subtitle: 'Equations & fractions', guided: false,
+    generate: (r = Math.random) => r() < .5 ? equation(r, true, false) : fraction(r, false) },
+  { id: 'substitution', name: 'The twin doors', subtitle: 'Systems: substitution', guided: false,
+    generate: (r = Math.random) => system(r, false) },
+  { id: 'elimination', name: 'The final escape', subtitle: 'Systems: elimination', guided: false,
+    generate: (r = Math.random) => system(r, true) },
+]

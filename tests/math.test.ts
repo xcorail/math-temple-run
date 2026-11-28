@@ -1,0 +1,68 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { checkAnswers, format, levels, parseAnswer, rational } from '../src/math.ts'
+
+test('accepts equivalent fractions, signed denominators, and exact decimals', () => {
+  for (const input of ['2/4', '0.5', '.5', '-3/-6', ' 10 / 20 ']) {
+    assert.equal(checkAnswers([input], [rational(1, 2)]), 'correct')
+  }
+  assert.equal(checkAnswers(['−3/4'], [rational(-3, 4)]), 'correct')
+  assert.equal(checkAnswers(['0.333333'], [rational(1, 3)]), 'wrong')
+  assert.equal(checkAnswers(['0/-7'], [rational(0)]), 'correct')
+})
+test('malformed input is not a mathematical mistake', () => {
+  for (const input of ['', 'x=2', '1/0', '2/3/4', 'Infinity', '1e4', '4 apples', '--2', '0.1234567']) {
+    assert.equal(parseAnswer(input), null, input)
+    assert.equal(checkAnswers([input], [rational(2)]), 'invalid')
+  }
+  assert.equal(checkAnswers(['2'], [rational(2), rational(3)]), 'invalid')
+  assert.equal(checkAnswers(['2', ''], [rational(2), rational(3)]), 'invalid')
+  assert.equal(checkAnswers(['2', '4'], [rational(2), rational(3)]), 'wrong')
+})
+function randomSeed(seed: number) {
+  return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+}
+test('generated equation and fraction solutions satisfy the displayed question', () => {
+  const random = randomSeed(127)
+  for (const level of levels) {
+    for (let i = 0; i < 300; i++) {
+      const problem = level.generate(random)
+      const final = problem.steps.at(-1)!
+      assert.equal(checkAnswers(final.answers.map(format), final.answers), 'correct')
+      assert.ok(final.explanation.length >= 2)
+      if (level.id === 'substitution') {
+        const match = /^y = x ([+-]) (\d+)\nx \+ y = (-?\d+)$/.exec(problem.equation)!
+        const [x, y] = final.answers.map(a => a.n / a.d)
+        assert.equal(y, x + Number(match[2]) * (match[1] === '-' ? -1 : 1))
+        assert.equal(x + y, Number(match[3]))
+      } else if (level.id === 'elimination') {
+        const match = /^(\d+)x \+ (\d+)y = (-?\d+)\n\d+x - \d+y = (-?\d+)$/.exec(problem.equation)!
+        const [x, y] = final.answers.map(a => a.n / a.d)
+        assert.equal(Number(match[1]) * x + Number(match[2]) * y, Number(match[3]))
+        assert.equal(Number(match[1]) * x - Number(match[2]) * y, Number(match[4]))
+      } else if (problem.equation.includes('x')) {
+        const answer = final.answers[0].n
+        const division = /^x\/(\d+) = (-?\d+)$/.exec(problem.equation)
+        const product = /^(\d+)x = (-?\d+)$/.exec(problem.equation)
+        if (division) assert.equal(answer / Number(division[1]), Number(division[2]))
+        else if (product) assert.equal(answer * Number(product[1]), Number(product[2]))
+        else {
+          const match = /^(\d*)x ([+-]) (\d+) = (-?\d+)$/.exec(problem.equation)!
+          const a = Number(match[1] || 1)
+          const b = Number(match[3]) * (match[2] === '-' ? -1 : 1)
+          assert.equal(a * answer + b, Number(match[4]))
+          if (problem.steps.length === 2) assert.equal(problem.steps[0].answers[0].n, a * answer)
+        }
+      } else {
+        const match = /^(\d+)\/(\d+) ([+-]) (\d+)\/(\d+)$/.exec(problem.equation)!
+        const [, a, b, operation, c, d] = match
+        const expected = rational(Number(a) * Number(d) + (operation === '+' ? 1 : -1) * Number(c) * Number(b), Number(b) * Number(d))
+        assert.deepEqual(final.answers[0], expected)
+        if (problem.steps.length === 2) {
+          const denominator = Number(/\?\/(\d+)/.exec(problem.steps[0].prompt)![1])
+          assert.equal(problem.steps[0].answers[0].n / denominator, Number(a) / Number(b))
+        }
+      }
+    }
+  }
+})
