@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react'
 import { FINISH, OBSTACLES, fallingRocks, jumpHeight } from './game'
 import type { Run } from './game'
 
-export function Scene({ run, active }: { run: Run; active: boolean }) {
+export function Scene({ run, active, onTouchTap }: { run: Run; active: boolean; onTouchTap?: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const touchStart = useRef<{ id: number; x: number; y: number } | null>(null)
   useEffect(() => {
     const canvas = ref.current
     const ctx = canvas?.getContext('2d')
@@ -99,5 +100,15 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
     ctx.beginPath(); ctx.arc(255, y - 53, 3, .2, 1.5); ctx.stroke()
     ctx.restore()
   }, [run, active])
-  return <canvas ref={ref} className="scene" role="img" aria-label="Sasha, a teenage explorer with light brown skin, black curly hair and glasses, escaping falling rocks and a rolling temple stone. Jump over stones or stop advancing to dodge rocks." />
+  return <canvas ref={ref} className="scene" role="img" aria-label="Sasha, a teenage explorer with light brown skin, black curly hair and glasses, escaping falling rocks and a rolling temple stone. On touch screens, tap this temple scene to stop or run."
+    onPointerDown={event => {
+      if (event.pointerType === 'touch' && active) touchStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    }}
+    onPointerCancel={() => { touchStart.current = null }}
+    onPointerUp={event => {
+      const start = touchStart.current
+      touchStart.current = null
+      if (active && event.pointerType === 'touch' && start?.id === event.pointerId &&
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) < 12) onTouchTap?.()
+    }} />
 }

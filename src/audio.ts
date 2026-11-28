@@ -29,14 +29,14 @@ export class TempleAudio {
     output.gain.cancelScheduledValues(context.currentTime)
     output.gain.setTargetAtTime(mode === 'quiet' ? 0 : .16, context.currentTime, .08)
     if (mode === 'run') {
-      // Original pentatonic melody, with soft plucked notes and a bouncing bass.
-      const melody = [72, 76, 79, 81, 79, 76, 74, 76, 72, 74, 76, 79, 76, 74, 69, 67]
+      // Original swung eighth-note melody over a light, offbeat accompaniment.
+      const melody = [79, 84, 88, 86, 84, 79, 81, 84, 88, 91, 88, 86, 84, 81, 79, 76]
       let beat = 0
       let when = context.currentTime + .03
-      const note = (midi: number, start: number, volume: number, duration: number) => {
+      const note = (midi: number, start: number, volume: number, duration: number, type: OscillatorType = 'triangle') => {
         const oscillator = context.createOscillator()
         const envelope = context.createGain()
-        oscillator.type = 'triangle'
+        oscillator.type = type
         oscillator.frequency.value = 440 * 2 ** ((midi - 69) / 12)
         envelope.gain.setValueAtTime(0, start)
         envelope.gain.linearRampToValueAtTime(volume, start + .015)
@@ -47,9 +47,15 @@ export class TempleAudio {
       }
       const schedule = () => {
         while (when < context.currentTime + .3) {
-          note(melody[beat % melody.length], when, .7, .22)
-          if (beat % 2 === 0) note([48, 53, 55, 48][Math.floor(beat / 4) % 4], when, .45, .4)
-          beat++; when += .28
+          const root = [48, 53, 55, 48][Math.floor(beat / 4) % 4]
+          note(melody[beat % melody.length], when, beat % 2 === 0 ? .6 : .4, .14)
+          if (beat % 2 === 0) note(root, when, .4, .18)
+          else {
+            note(root + 12, when, .16, .1, 'sine')
+            note(root + 19, when, .12, .1, 'sine')
+          }
+          when += beat % 2 === 0 ? .25 : .17
+          beat++
         }
       }
       schedule()

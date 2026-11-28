@@ -80,6 +80,13 @@ progress::-moz-progress-bar { background: var(--green); border-radius: 4px; }
 .controls p span { font-size: 12px; color: oklch(.46 .025 160); }
 .movement-controls { display: flex; gap: 12px; }
 .movement-button { touch-action: manipulation; white-space: nowrap; }
+.touch-hint { display: none; }
+.step-history { background: oklch(.965 .018 85); border-left: 3px solid var(--green); padding: 12px 16px; margin: 16px 0; }
+.step-history p { margin: 6px 0; }
+@media (pointer: coarse) {
+  .touch-hint { display: block; align-self: center; font-size: 12px; }
+  .movement-button:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+}
 .jump-button { min-width: 180px; touch-action: manipulation; user-select: none; background: var(--gold); color: var(--ink); font-size: 17px; }
 .jump-button:hover { background: oklch(.81 .12 85); }
 .text-button { border: 0; background: transparent; color: oklch(.46 .025 160); font-size: 12px; padding: 12px 0; text-decoration: underline; min-height: 44px; }

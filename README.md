@@ -5,7 +5,9 @@ https://xcorail.github.io/math-temple-run/.
 
 Help Sasha jump over fallen stones with **Space**, **Up**, or the touch **Jump** button.
 **Left** stops Sasha's advance; **Right** resumes it. On touch screens, tap
-**Stop Sasha / Run Sasha**. Rocks and pursuing rubble continue while she waits:
+the temple scene to stop or run (not the HUD or Jump button). Swipes do not
+toggle movement. A keyboard-accessible Stop/Run button remains available.
+Rocks and pursuing rubble continue while she waits:
 this is a tactical dodge, not a safe pause.
 **P** or **Escape** pauses the race. Each trail has four untimed puzzle gates:
 the runner and danger stop completely while answering. Correct steps give a
@@ -18,13 +20,15 @@ rock cannot hit twice. Full pause and puzzle gates freeze all hazard timers.
 Sasha is a teenage explorer with light brown skin, black curls, and glasses.
 The early equation steps ask you to choose between two operations before
 entering a numerical answer. Both kinds of mistakes appear in the final review.
+Later guided stages keep the earlier operation and numerical answer visible,
+including corrections when the earlier answer was wrong.
 Every run ends with a worked review of all missed steps, even when you lose or
 end the run early. Six freely selectable trails cover one-step equations,
 two-step equations, fraction addition/subtraction, mixed practice, substitution,
 and elimination. There are no accounts, backend, analytics, or external fonts.
 Only completed trail IDs are saved in device-local storage; answers are not stored.
 Original Web Audio music starts after a play button is pressed. Running has a
-playful melody; untimed puzzles have gentle wave sounds. **Sound on/off** controls
+bright, bouncy swung melody; untimed puzzles have gentle wave sounds. **Sound on/off** controls
 mute, and manually pausing the game silences it. No recordings are downloaded.
 
 ## Development

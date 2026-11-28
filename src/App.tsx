@@ -31,6 +31,8 @@ function App() {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [operationReady, setOperationReady] = useState(false)
   const [operationFeedback, setOperationFeedback] = useState<boolean | null>(null)
+  const [selectedOperation, setSelectedOperation] = useState<string | null>(null)
+  const [stepHistory, setStepHistory] = useState<{ step: Step; inputs: string[]; operation: string | null }[]>([])
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [audioNotice, setAudioNotice] = useState('')
   const [audio] = useState(() => new TempleAudio())
@@ -68,6 +70,7 @@ function App() {
         const generated = level.generate()
         setProblem(generated); setStepIndex(0); setInputs(generated.steps[0].labels.map(() => ''))
         setOperationReady(false); setOperationFeedback(null)
+        setSelectedOperation(null); setStepHistory([])
       } else {
         setScreen('review')
         if (next.status === 'won') {
@@ -118,11 +121,13 @@ function App() {
     setLevelIndex(index); updateRun(newRun()); setAttempts([]); setProblem(null)
     setFeedback(null); setInvalid(''); setPaused(false); setScreen('play')
     setOperationReady(false); setOperationFeedback(null)
+    setSelectedOperation(null); setStepHistory([])
   }
   const chooseOperation = (index: number) => {
     if (!problem || !currentStep?.operation || operationFeedback !== null) return
     const operation = currentStep.operation
     const correct = index === operation.correct
+    setSelectedOperation(operation.options[index])
     setAttempts(previous => [...previous, { equation: problem.equation, step: currentStep, inputs: [], correct,
       operationAnswer: { actual: operation.options[index], expected: operation.options[operation.correct] } }])
     updateRun(reward(runRef.current, correct))
@@ -147,6 +152,8 @@ function App() {
     setFeedback(null); setInvalid('')
     setOperationReady(false); setOperationFeedback(null)
     if (stepIndex + 1 < problem.steps.length) {
+      setStepHistory(previous => [...previous, { step: problem.steps[stepIndex], inputs: [...inputs], operation: selectedOperation }])
+      setSelectedOperation(null)
       setStepIndex(stepIndex + 1); setInputs(problem.steps[stepIndex + 1].labels.map(() => ''))
     } else {
       const next = resume(runRef.current)
@@ -182,7 +189,7 @@ function App() {
           <strong>{item.name}</strong><span>{item.subtitle}</span><span className="card-arrow" aria-hidden="true">↗</span>
         </button>)}</div>
       </section>
-      <section className="how-to"><div><strong>01 / Help Sasha dodge</strong><p>Space, ↑, or Jump clears stones. Use ← to stop Sasha and → to run again, or tap Stop / Run. Rocks and rubble keep moving! A rock hit makes Sasha flash for one second, then slows her briefly.</p></div><div><strong>02 / Think in peace</strong><p>P or Pause stops the whole game. Everything also pauses at a puzzle gate. Help Sasha choose an operation, then calculate while gentle waves play.</p></div><div><strong>03 / Learn & try again</strong><p>Review every missed step with Sasha after any escape, even if the rubble catches up. Try again together!</p></div></section>
+      <section className="how-to"><div><strong>01 / Help Sasha dodge</strong><p>Space, ↑, or Jump clears stones. Use ← to stop Sasha and → to run again. On touch screens, tap the temple scene to stop or run; Jump stays separate. Rocks and rubble keep moving! A rock hit makes Sasha flash for one second, then slows her briefly.</p></div><div><strong>02 / Think in peace</strong><p>P or Pause stops the whole game. Everything also pauses at a puzzle gate. Help Sasha choose an operation, then calculate while gentle waves play.</p></div><div><strong>03 / Learn & try again</strong><p>Review every missed step with Sasha after any escape, even if the rubble catches up. Try again together!</p></div></section>
     </> : screen === 'play' ? <>
       <div className="run-heading"><div><p className="eyebrow">TRAIL 0{levelIndex + 1} / {level.subtitle}</p><h1 className="small-title">{level.name}</h1></div>
         <button className="secondary" disabled={run.status !== 'running'} onClick={() => setPaused(value => !value)}>{paused ? 'Resume' : 'Pause'} <span className="key">P</span></button>
@@ -191,12 +198,20 @@ function App() {
         <div><span>RUBBLE DISTANCE</span><strong>{run.gap < 35 ? 'Getting close!' : 'Room to breathe'}</strong><progress className="danger-meter" value={Math.max(0, run.gap)} max={140} aria-label="Distance from danger" /></div>
         <div><span>PUZZLE GATES</span><strong>{run.checkpoint} / 4</strong><span className="hud-note">{run.status === 'question' ? 'Race paused. No timer.' : run.rockFlash > 0 ? 'Rock hit! Sasha is flashing.' : !run.moving ? 'Sasha stopped. Danger keeps coming!' : run.blocked !== null ? 'Path blocked! Help Sasha jump.' : run.slow > 0 || run.rockSlow > 0 ? 'Sasha is slowed briefly.' : 'Keep Sasha exploring.'}</span></div>
       </div>
-      <div className={`game-window ${paused || run.status === 'question' ? 'still' : ''}`}><Scene run={run} active={active} />
+      <div className={`game-window ${paused || run.status === 'question' ? 'still' : ''}`}><Scene run={run} active={active} onTouchTap={toggleMovement} />
         {paused && run.status === 'running' && <div className="pause-overlay"><h2>Take a breather.</h2><p>The temple can wait.</p><button className="primary" onClick={() => setPaused(false)}>Keep running</button></div>}
       </div>
       {run.status === 'question' && currentStep && problem ? <section className="question-panel" aria-labelledby="puzzle-title">
         <div className="question-meta"><span className="eyebrow">PUZZLE GATE {run.checkpoint + 1} / 4</span><span className="pill">Race & danger paused</span></div>
         <h2 id="puzzle-title">{problem.title}</h2><div className="equation">{problem.equation}</div>
+        {stepHistory.map((previous, index) => <div className="step-history" key={index}>
+          <strong>Step {index + 1} recap</strong>
+          {previous.operation && <p>You chose: <strong>{previous.operation}</strong>
+            {previous.operation !== previous.step.operation?.options[previous.step.operation.correct] &&
+              <>. Correct operation: <strong>{previous.step.operation?.options[previous.step.operation.correct]}</strong></>}</p>}
+          <p>Your answer: {previous.step.labels.map((label, i) => `${label}: ${previous.inputs[i]}`).join(', ')}.
+            {' '}Correct answer: <strong>{previous.step.labels.map((label, i) => `${label}: ${format(previous.step.answers[i])}`).join(', ')}</strong></p>
+        </div>)}
         <p>{problem.steps.length > 1 && <strong>Step {stepIndex + 1} of {problem.steps.length}. </strong>}{currentStep.prompt}</p>
         {currentStep.operation && !operationReady ? <div className="operation-panel">
           <h3>What should you do?</h3>
@@ -221,7 +236,7 @@ function App() {
           {invalid && <p className="input-error" id="input-error" role="alert">{invalid}</p>}
         </form>}
       </section> : <div className="controls"><p><strong>{run.blocked !== null ? 'Help Sasha jump over the stone!' : 'Help Sasha avoid falling rocks!'}</strong><br /><span>Space / ↑ jump · ← stop / → run · P pauses everything</span></p>
-        <div className="movement-controls"><button className="secondary movement-button" disabled={!active} aria-pressed={!run.moving} onClick={toggleMovement}>{run.moving ? 'Stop Sasha' : 'Run Sasha'}</button>
+        <div className="movement-controls"><span className="touch-hint">Tap the temple to {run.moving ? 'stop Sasha' : 'run again'}.</span><button className="secondary movement-button" disabled={!active} aria-pressed={!run.moving} onClick={toggleMovement}>{run.moving ? 'Stop Sasha' : 'Run Sasha'}</button>
           <button className="primary jump-button" disabled={!active} onPointerDown={event => { event.preventDefault(); jump() }} onClick={jump}>Jump <span aria-hidden="true">↑</span></button></div></div>}
       <button className="text-button" onClick={() => { updateRun({ ...runRef.current, status: 'lost' }); setScreen('review') }}>End run & review</button>
     </> : <>
