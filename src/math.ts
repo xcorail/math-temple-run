@@ -169,6 +169,6 @@ export const levels: Level[] = [
     generate: (r = Math.random) => r() < .5 ? equation(r, true, false) : fraction(r, false) },
   { id: 'substitution', name: 'The twin doors', subtitle: 'Systems: substitution', guided: false,
     generate: (r = Math.random) => system(r, false) },
-  { id: 'elimination', name: 'The final escape', subtitle: 'Systems: elimination', guided: false,
+  { id: 'elimination', name: 'The mirror pools', subtitle: 'Systems: elimination', guided: false,
     generate: (r = Math.random) => system(r, true) },
 ]
