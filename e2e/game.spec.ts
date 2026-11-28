@@ -2,11 +2,37 @@ import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 async function moveToGate(page: Page) {
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 120; i++) {
     if (await page.locator('.question-panel').count() || await page.locator('.review-intro').count()) return
-    await page.clock.runFor(1000)
+    if ((await page.locator('.hud-note').innerText()).includes('Path blocked')) await page.getByRole('button', { name: /Jump/ }).click()
+    await page.clock.runFor(200)
   }
   throw new Error('No puzzle gate or run review reached')
+}
+async function chooseOperation(page: Page, wrong = false) {
+  const choices = page.locator('.operation-choices button')
+  if (!await choices.count()) return false
+  const equation = (await page.locator('.question-panel .equation').innerText()).trim()
+  const prompt = await page.locator('.question-panel > p').innerText()
+  let operation: string
+  const now = /Now (\d+)x =/.exec(prompt)
+  const linear = /^(\d*)x ([+-]) (\d+) =/.exec(equation)
+  const division = /^x\/(\d+) =/.exec(equation)
+  const product = /^(\d+)x =/.exec(equation)
+  if (now) operation = `Divide by ${now[1]} on each side`
+  else if (linear) operation = `${linear[2] === '-' ? 'Add' : 'Subtract'} ${linear[3]} on each side`
+  else if (division) operation = `Multiply by ${division[1]} on each side`
+  else if (product) operation = `Divide by ${product[1]} on each side`
+  else {
+    const original = Number(/^\d+\/(\d+)/.exec(equation)![1])
+    const denominator = Number(/denominator (\d+)/.exec(prompt)![1])
+    operation = `Multiply numerator and denominator by ${denominator / original}`
+  }
+  const correct = (await choices.nth(0).innerText()).includes(operation) ? 0 : 1
+  await choices.nth(wrong ? 1 - correct : correct).click()
+  await expect(page.locator('.operation-panel')).toContainText(wrong ? 'Correct operation' : 'Good choice')
+  await page.getByRole('button', { name: 'Try the calculation' }).click()
+  return true
 }
 async function answer(page: Page, values: string[]) {
   for (let i = 0; i < values.length; i++) await page.locator(`#answer-${i}`).fill(values[i])
@@ -49,7 +75,7 @@ test('all six trails can be escaped using independently calculated answers', asy
       const equation = (await page.locator('.question-panel .equation').innerText()).trim()
       let values = solution(equation)
       const prompt = await page.locator('.question-panel > p').innerText()
-      if (prompt.includes('First undo')) {
+      if (prompt.includes('First isolate')) {
         const linear = /^(\d*)x ([+-]) (\d+) = (-?\d+)$/.exec(equation)!
         values = [`${Number(values[0]) * Number(linear[1] || 1)}`]
       } else if (prompt.includes('missing numerator')) {
@@ -57,6 +83,7 @@ test('all six trails can be escaped using independently calculated answers', asy
         const denominator = Number(/denominator (\d+)/.exec(prompt)![1])
         values = [`${Number(fraction[1]) * denominator / Number(fraction[2])}`]
       }
+      await chooseOperation(page)
       await answer(page, values)
       await expect(page.getByRole('status')).toContainText('Nicely done')
       await page.locator('.feedback button').click()
@@ -87,24 +114,73 @@ test('phone controls, pause, malformed answers, wrong guided steps and loss revi
   await page.clock.runFor(60_000)
   expect(await page.getByRole('progressbar', { name: 'Distance to exit' }).getAttribute('value')).toBe(frozen)
   expect(await page.getByRole('progressbar', { name: 'Distance from danger' }).getAttribute('value')).toBe(gap)
+  await expect(page.locator('.question-panel')).toContainText('What should you do?')
+  await expect(page.locator('#answer-0')).toHaveCount(0)
+  await chooseOperation(page)
+  const afterOperation = await page.getByRole('progressbar', { name: 'Distance from danger' }).getAttribute('value')
   await answer(page, ['1/0'])
   await expect(page.getByRole('alert')).toContainText('does not count as a mistake')
-  expect(await page.getByRole('progressbar', { name: 'Distance from danger' }).getAttribute('value')).toBe(gap)
+  expect(await page.getByRole('progressbar', { name: 'Distance from danger' }).getAttribute('value')).toBe(afterOperation)
   let mistakes = 0
   while (await page.locator('.review-intro').count() === 0) {
     await moveToGate(page)
     if (await page.locator('.review-intro').count()) break
+    if (await chooseOperation(page, true)) mistakes++
     await answer(page, ['999'])
     mistakes++
     await expect(page.locator('.feedback')).toContainText('Correct answer')
     await page.locator('.feedback button').click()
   }
   await expect(page.locator('.review-intro h1')).toHaveText('Every explorer tries again.')
-  await expect(page.locator('.review-card')).toHaveCount(mistakes)
-  for (const review of await page.locator('.review-card').all()) {
-    await expect(review).toContainText('999')
+  await expect(page.locator('.review-list > .review-card')).toHaveCount(mistakes)
+  for (const review of await page.locator('.review-list > .review-card').all()) {
     await expect(review).toContainText('Correct answer')
     await expect(review.locator('ol')).not.toBeEmpty()
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await expect(page.locator('.review-list')).toContainText('999')
+  await expect(page.locator('.review-list')).toContainText('on each side')
+})
+test('visible debris animates while blocked and audio switches between running, puzzles and mute', async ({ page }) => {
+  await page.addInitScript(() => {
+    const contexts: AudioContext[] = []
+    const audioActivity = { waves: 0, notes: 0 }
+    const Original = window.AudioContext
+    window.AudioContext = class extends Original {
+      constructor(options?: AudioContextOptions) { super(options); contexts.push(this) }
+      createBufferSource() { audioActivity.waves++; return super.createBufferSource() }
+      createOscillator() { audioActivity.notes++; return super.createOscillator() }
+    }
+    Object.assign(window, { templeAudioContexts: contexts, templeAudioActivity: audioActivity })
+  })
+  await page.clock.install()
+  await page.goto('./')
+  await expect(page).toHaveTitle(/Sasha's Math Temple/)
+  await page.locator('.level-card').nth(0).click()
+  await expect(page.getByRole('button', { name: 'Sound on' })).toHaveAttribute('data-audio-mode', 'run')
+  await expect.poll(() => page.evaluate(() => {
+    const contexts = Reflect.get(window, 'templeAudioContexts') as AudioContext[]
+    return contexts[0]?.state
+  })).toBe('running')
+  expect(await page.evaluate(() => Reflect.get(window, 'templeAudioActivity').notes)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => Reflect.get(window, 'templeAudioActivity').waves)).toBe(0)
+  await page.clock.runFor(3000)
+  await expect(page.locator('.hud-note')).toContainText('Path blocked')
+  const distance = await page.getByRole('progressbar', { name: 'Distance to exit' }).getAttribute('value')
+  const first = await page.locator('.game-window canvas').evaluate(element => (element as HTMLCanvasElement).toDataURL())
+  await page.clock.runFor(600)
+  expect(await page.getByRole('progressbar', { name: 'Distance to exit' }).getAttribute('value')).toBe(distance)
+  const second = await page.locator('.game-window canvas').evaluate(element => (element as HTMLCanvasElement).toDataURL())
+  expect(second).not.toBe(first)
+  await page.keyboard.press('Space')
+  await page.clock.runFor(500)
+  expect(Number(await page.getByRole('progressbar', { name: 'Distance to exit' }).getAttribute('value'))).toBeGreaterThan(Number(distance))
+  await moveToGate(page)
+  await expect(page.getByRole('button', { name: 'Sound on' })).toHaveAttribute('data-audio-mode', 'waves')
+  expect(await page.evaluate(() => Reflect.get(window, 'templeAudioActivity').waves)).toBe(1)
+  await page.getByRole('button', { name: 'Sound on' }).click()
+  await expect(page.getByRole('button', { name: 'Sound off' })).toHaveAttribute('data-audio-mode', 'quiet')
+  await page.getByRole('button', { name: 'Sound off' }).click()
+  await expect(page.getByRole('button', { name: 'Sound on' })).toHaveAttribute('data-audio-mode', 'waves')
+  expect(await page.evaluate(() => Reflect.get(window, 'templeAudioActivity').waves)).toBe(2)
 })

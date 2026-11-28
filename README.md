@@ -1,4 +1,4 @@
-# Math Temple
+# Sasha's Math Temple
 
 A gentle jungle escape for practising middle-school maths. Play at
 https://xcorail.github.io/math-temple-run/.
@@ -7,11 +7,19 @@ Jump over fallen stones with **Space**, **Up**, or the touch **Jump** button.
 **P** or **Escape** pauses the race. Each trail has four untimed puzzle gates:
 the runner and danger stop completely while answering. Correct steps give a
 forward boost and more breathing room; wrong steps cause a brief slowdown.
+Missed jumps stop forward movement at the stone until you jump over it; danger
+keeps approaching. Falling debris is visible on every trail, including the first.
+Sasha is a teenage explorer with light brown skin, black curls, and glasses.
+The early equation steps ask you to choose between two operations before
+entering a numerical answer. Both kinds of mistakes appear in the final review.
 Every run ends with a worked review of all missed steps, even when you lose or
 end the run early. Six freely selectable trails cover one-step equations,
 two-step equations, fraction addition/subtraction, mixed practice, substitution,
 and elimination. There are no accounts, backend, analytics, or external fonts.
 Only completed trail IDs are saved in device-local storage; answers are not stored.
+Original Web Audio music starts after a play button is pressed. Running has a
+playful melody; untimed puzzles have gentle wave sounds. **Sound on/off** controls
+mute, and manually pausing the game silences it. No recordings are downloaded.
 
 ## Development
 
@@ -38,6 +46,9 @@ Keeping the dependencies small makes this static game easy to maintain.
 - `src/math.ts`: a `Problem` has a displayed equation and ordered `Step`s.
   Each step supplies a prompt, one label per input, rational expected answers,
   and worked explanation lines. Use `rational(n, d)` to normalise answers.
+  Guided steps can also have `operation: { options: [choice, choice], correct: index }`.
+  Shuffle the correct operation's position and avoid revealing it in the prompt
+  or title. The numerical answer follows the operation selection.
   Never evaluate answer strings as JavaScript.
 - Add a generator and a `Level` to `levels`. Guided problems can have multiple
   steps; later challenges use a final answer or separate x and y inputs.
@@ -51,6 +62,7 @@ Keeping the dependencies small makes this static game easy to maintain.
 - `src/game.ts` owns race physics and checkpoint timing; `src/Scene.tsx` draws
   scenery; `src/App.tsx` connects questions, controls, and reviews. Gameplay tests
   live in `tests/game.test.ts`. Learning content does not need physics changes.
+  `src/audio.ts` owns the original melody and synthesised wave ambience.
 
 ## GitHub Pages
 

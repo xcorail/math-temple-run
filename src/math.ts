@@ -4,6 +4,7 @@ export type Step = {
   labels: string[]
   answers: Rational[]
   explanation: string[]
+  operation?: { options: [string, string]; correct: number }
 }
 export type Problem = { title: string; equation: string; steps: Step[] }
 export type Level = {
@@ -51,6 +52,10 @@ const integer = (random: () => number, min: number, max: number) =>
 const signed = (n: number) => n < 0 ? `- ${Math.abs(n)}` : `+ ${n}`
 const step = (prompt: string, answer: number, explanation: string[]): Step =>
   ({ prompt, labels: ['Answer'], answers: [rational(answer)], explanation })
+function withOperation(value: Step, correct: string, alternative: string, random: () => number): Step {
+  const first = random() < .5
+  return { ...value, operation: { options: first ? [correct, alternative] : [alternative, correct], correct: first ? 0 : 1 } }
+}
 
 function equation(random: () => number, multi: boolean, guided: boolean): Problem {
   const x = integer(random, -6, 9)
@@ -64,13 +69,16 @@ function equation(random: () => number, multi: boolean, guided: boolean): Proble
     `Check: ${a} × (${x}) ${signed(b)} = ${c}.`,
   ]
   return {
-    title: multi ? 'Undo addition, then multiplication' : 'Keep the equation balanced',
+    title: 'Keep the equation balanced',
     equation: expression,
     steps: guided && multi ? [
-      step(`First undo ${b > 0 ? 'addition' : 'subtraction'} on both sides. ${a}x = ?`,
-        a * x, [explanation[0]]),
-      step(`Now ${a}x = ${a * x}. Divide both sides by ${a}. What is x?`, x, explanation),
-    ] : [step(`What is x? ${guided ? `Undo ${b > 0 ? 'addition by subtracting' : 'subtraction by adding'} ${Math.abs(b)} on both sides.` : ''}`, x, explanation)],
+      withOperation(step(`First isolate the x term. ${a}x = ?`, a * x, [explanation[0]]),
+        `${b > 0 ? 'Subtract' : 'Add'} ${Math.abs(b)} on each side`, `Divide by ${Math.abs(b)} on each side`, random),
+      withOperation(step(`Now ${a}x = ${a * x}. What is x?`, x, explanation),
+        `Divide by ${a} on each side`, `Subtract ${a} on each side`, random),
+    ] : [guided ? withOperation(step('What is x?', x, explanation),
+      `${b > 0 ? 'Subtract' : 'Add'} ${Math.abs(b)} on each side`, `Divide by ${Math.abs(b)} on each side`, random)
+      : step('What is x?', x, explanation)],
   }
 }
 function multiply(random: () => number): Problem {
@@ -78,14 +86,14 @@ function multiply(random: () => number): Problem {
   const a = integer(random, 2, 8)
   const divide = random() < .5
   return {
-    title: divide ? 'Undo division' : 'Undo multiplication',
+    title: 'Find the missing value',
     equation: divide ? `x/${a} = ${x}` : `${a}x = ${a * x}`,
-    steps: [step(
-      divide ? `Multiply both sides by ${a}. What is x?` : `Divide both sides by ${a}. What is x?`,
+    steps: [withOperation(step(
+      'What is x?',
       divide ? x * a : x,
       divide ? [`Multiply BOTH sides by ${a}: x = ${x} × ${a} = ${x * a}.`, `Check: ${x * a}/${a} = ${x}.`]
         : [`Divide BOTH sides by ${a}: x = ${a * x}/${a} = ${x}.`, `Check: ${a} × (${x}) = ${a * x}.`],
-    )],
+    ), `${divide ? 'Multiply' : 'Divide'} by ${a} on each side`, `${divide ? 'Divide' : 'Multiply'} by ${a} on each side`, random)],
   }
 }
 function fraction(random: () => number, guided: boolean): Problem {
@@ -110,7 +118,8 @@ function fraction(random: () => number, guided: boolean): Problem {
     title: 'Find a common denominator',
     equation: `${a}/${b} ${subtract ? '-' : '+'} ${c}/${d}`,
     steps: [
-      ...(guided ? [step(`Use denominator ${denominator}. ${a}/${b} = ?/${denominator}. Enter the missing numerator.`, left, explanation.slice(0, 2))] : []),
+      ...(guided ? [withOperation(step(`Use denominator ${denominator}. ${a}/${b} = ?/${denominator}. Enter the missing numerator.`, left, explanation.slice(0, 2)),
+        `Multiply numerator and denominator by ${denominator / b}`, `Add ${denominator - b} to numerator and denominator`, random)] : []),
       { prompt: 'What is the result? Enter a fraction or an exact decimal.',
         labels: ['Result'], answers: [result], explanation },
     ],

@@ -66,3 +66,41 @@ test('generated equation and fraction solutions satisfy the displayed question',
     }
   }
 })
+test('guided operations have two choices and independently correct inverse operations without prompt spoilers', () => {
+  const random = randomSeed(734)
+  const positions = new Set<number>()
+  for (const level of levels.slice(0, 3)) {
+    for (let i = 0; i < 120; i++) {
+      const problem = level.generate(random)
+      for (const [index, item] of problem.steps.entries()) {
+        if (!item.operation) {
+          assert.equal(level.id, 'fractions')
+          assert.equal(index, 1)
+          continue
+        }
+        const { options, correct } = item.operation
+        assert.equal(options.length, 2)
+        assert.notEqual(options[0], options[1])
+        positions.add(correct)
+        let expected: string
+        const linear = /^(\d*)x ([+-]) (\d+) =/.exec(problem.equation)
+        const division = /^x\/(\d+) =/.exec(problem.equation)
+        const product = /^(\d+)x =/.exec(problem.equation)
+        if (linear) expected = index === 0
+          ? `${linear[2] === '-' ? 'Add' : 'Subtract'} ${linear[3]} on each side`
+          : `Divide by ${linear[1]} on each side`
+        else if (division) expected = `Multiply by ${division[1]} on each side`
+        else if (product) expected = `Divide by ${product[1]} on each side`
+        else {
+          const denominator = Number(/denominator (\d+)/.exec(item.prompt)![1])
+          const original = Number(/^\d+\/(\d+)/.exec(problem.equation)![1])
+          expected = `Multiply numerator and denominator by ${denominator / original}`
+        }
+        assert.equal(options[correct], expected)
+        assert.doesNotMatch(item.prompt, /Add |Subtract |Multiply |Divide |undo /i)
+        assert.doesNotMatch(problem.title, /Undo|addition.*multiplication/i)
+      }
+    }
+  }
+  assert.deepEqual([...positions].sort(), [0, 1])
+})

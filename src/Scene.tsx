@@ -37,7 +37,7 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
       const x = i * 85 - camera % 85
       ctx.strokeRect(x, 327, 82, 23); ctx.strokeRect(x + 42, 352, 82, 27)
     }
-    const dangerX = 230 - run.gap * 2.1
+    const dangerX = Math.max(65, 230 - run.gap * 1.1)
     ctx.fillStyle = '#d1bb9e'
     for (let i = 0; i < 7; i++) {
       ctx.globalAlpha = .18 + i * .06
@@ -47,6 +47,22 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
     ctx.fillStyle = '#786f60'; ctx.beginPath(); ctx.arc(dangerX, 277, 36, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = '#afa187'; ctx.lineWidth = 5
     ctx.beginPath(); ctx.moveTo(dangerX - 18, 254); ctx.lineTo(dangerX + 12, 278); ctx.lineTo(dangerX - 8, 302); ctx.stroke()
+    // Elapsed race time animates debris even when a stone stops forward movement.
+    for (let i = 0; i < 6; i++) {
+      const phase = (run.elapsed / 2.8 + i / 6) % 1
+      const x = 330 + i * 112 + Math.sin(phase * Math.PI) * 24
+      const rockY = -35 + phase * phase * 345
+      ctx.strokeStyle = '#d8c9a7'; ctx.lineWidth = 2; ctx.globalAlpha = .45
+      ctx.beginPath(); ctx.moveTo(x - 9, rockY - 40); ctx.lineTo(x - 4, rockY - 17); ctx.stroke()
+      ctx.globalAlpha = 1
+      ctx.save(); ctx.translate(x, rockY); ctx.rotate(phase * 5 + i)
+      ctx.fillStyle = '#b7a27b'
+      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(1, -17); ctx.lineTo(17, -4)
+      ctx.lineTo(12, 12); ctx.lineTo(-8, 15); ctx.closePath(); ctx.fill()
+      ctx.fillStyle = '#ead5a5'
+      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(1, -17); ctx.lineTo(2, 1); ctx.closePath(); ctx.fill()
+      ctx.restore()
+    }
     for (const obstacle of OBSTACLES) {
       const x = 250 + (obstacle - run.distance) * 3
       if (x < -50 || x > 1050) continue
@@ -60,17 +76,28 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
       ctx.fillStyle = '#314739'; ctx.fillRect(exitX - 17, 196, 35, 114)
     }
     const y = 310 - jumpHeight(run.jumpTime)
-    const stride = active && run.jumpTime === 0 ? Math.sin(run.distance * .7) * 13 : 0
-    ctx.strokeStyle = '#e8c393'; ctx.lineWidth = 9; ctx.lineCap = 'round'
+    const stride = active && run.blocked === null && run.jumpTime === 0 ? Math.sin(run.distance * .7) * 13 : 0
+    ctx.strokeStyle = '#c99470'; ctx.lineWidth = 8; ctx.lineCap = 'round'
     ctx.beginPath(); ctx.moveTo(245, y - 36); ctx.lineTo(232 - stride, y - 21)
     ctx.moveTo(253, y - 36); ctx.lineTo(272 + stride, y - 25); ctx.stroke()
-    ctx.strokeStyle = '#283936'
+    ctx.strokeStyle = '#b98465'
     ctx.beginPath(); ctx.moveTo(247, y - 18); ctx.lineTo(238 + stride, y - 3)
     ctx.moveTo(253, y - 18); ctx.lineTo(263 - stride, y - 3); ctx.stroke()
-    ctx.fillStyle = run.slow > 0 ? '#df9b69' : '#efc55b'; ctx.fillRect(240, y - 46, 20, 29)
-    ctx.fillStyle = '#dcae82'; ctx.beginPath(); ctx.arc(251, y - 57, 11, 0, Math.PI * 2); ctx.fill()
-    ctx.fillStyle = '#d6ae5e'; ctx.fillRect(233, y - 69, 36, 6); ctx.fillRect(241, y - 77, 20, 10)
-    ctx.fillStyle = '#22372e'; ctx.fillRect(256, y - 59, 3, 3)
+    ctx.fillStyle = '#e8b4b8'; ctx.fillRect(232 + stride, y - 5, 12, 5); ctx.fillRect(257 - stride, y - 5, 12, 5)
+    ctx.fillStyle = run.slow > 0 ? '#e99c87' : '#b8a4db'; ctx.fillRect(240, y - 46, 21, 24)
+    ctx.fillStyle = '#334c4f'; ctx.fillRect(240, y - 23, 21, 9)
+    ctx.fillStyle = '#c99470'; ctx.beginPath(); ctx.arc(251, y - 57, 12, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#292321'
+    for (let i = 0; i < 9; i++) {
+      const angle = Math.PI + i * Math.PI / 8
+      ctx.beginPath(); ctx.arc(251 + Math.cos(angle) * 11, y - 61 + Math.sin(angle) * 11, 5, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.strokeStyle = '#30282c'; ctx.lineWidth = 2
+    ctx.beginPath(); ctx.arc(247, y - 58, 4, 0, Math.PI * 2); ctx.arc(258, y - 58, 4, 0, Math.PI * 2); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(251, y - 58); ctx.lineTo(254, y - 58); ctx.moveTo(240, y - 59); ctx.lineTo(243, y - 59); ctx.stroke()
+    ctx.fillStyle = '#30282c'; ctx.fillRect(248, y - 59, 1.5, 2); ctx.fillRect(259, y - 59, 1.5, 2)
+    ctx.strokeStyle = '#784b3c'; ctx.lineWidth = 1.5
+    ctx.beginPath(); ctx.arc(255, y - 53, 3, .2, 1.5); ctx.stroke()
   }, [run, active])
-  return <canvas ref={ref} className="scene" role="img" aria-label="A jungle explorer running from a rolling temple stone. Jump over stone blocks." />
+  return <canvas ref={ref} className="scene" role="img" aria-label="Sasha, a teenage explorer with light brown skin, black curly hair and glasses, escaping falling rocks and a rolling temple stone. Jump to clear blocking stones." />
 }
