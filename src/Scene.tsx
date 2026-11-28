@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { FINISH, OBSTACLES, jumpHeight } from './game'
+import { FINISH, OBSTACLES, fallingRocks, jumpHeight } from './game'
 import type { Run } from './game'
 
 export function Scene({ run, active }: { run: Run; active: boolean }) {
@@ -47,15 +47,12 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
     ctx.fillStyle = '#786f60'; ctx.beginPath(); ctx.arc(dangerX, 277, 36, 0, Math.PI * 2); ctx.fill()
     ctx.strokeStyle = '#afa187'; ctx.lineWidth = 5
     ctx.beginPath(); ctx.moveTo(dangerX - 18, 254); ctx.lineTo(dangerX + 12, 278); ctx.lineTo(dangerX - 8, 302); ctx.stroke()
-    // Elapsed race time animates debris even when a stone stops forward movement.
-    for (let i = 0; i < 6; i++) {
-      const phase = (run.elapsed / 2.8 + i / 6) % 1
-      const x = 330 + i * 112 + Math.sin(phase * Math.PI) * 24
-      const rockY = -35 + phase * phase * 345
+    for (const rock of fallingRocks(run)) {
+      const { x, y: rockY } = rock
       ctx.strokeStyle = '#d8c9a7'; ctx.lineWidth = 2; ctx.globalAlpha = .45
       ctx.beginPath(); ctx.moveTo(x - 9, rockY - 40); ctx.lineTo(x - 4, rockY - 17); ctx.stroke()
       ctx.globalAlpha = 1
-      ctx.save(); ctx.translate(x, rockY); ctx.rotate(phase * 5 + i)
+      ctx.save(); ctx.translate(x, rockY); ctx.rotate(rock.age * 3)
       ctx.fillStyle = '#b7a27b'
       ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(1, -17); ctx.lineTo(17, -4)
       ctx.lineTo(12, 12); ctx.lineTo(-8, 15); ctx.closePath(); ctx.fill()
@@ -76,7 +73,9 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
       ctx.fillStyle = '#314739'; ctx.fillRect(exitX - 17, 196, 35, 114)
     }
     const y = 310 - jumpHeight(run.jumpTime)
-    const stride = active && run.blocked === null && run.jumpTime === 0 ? Math.sin(run.distance * .7) * 13 : 0
+    ctx.save()
+    if (run.rockFlash > 0) ctx.globalAlpha = Math.floor(run.rockFlash * 4) % 2 ? .25 : 1
+    const stride = active && run.moving && run.blocked === null && run.jumpTime === 0 ? Math.sin(run.distance * .7) * 13 : 0
     ctx.strokeStyle = '#c99470'; ctx.lineWidth = 8; ctx.lineCap = 'round'
     ctx.beginPath(); ctx.moveTo(245, y - 36); ctx.lineTo(232 - stride, y - 21)
     ctx.moveTo(253, y - 36); ctx.lineTo(272 + stride, y - 25); ctx.stroke()
@@ -84,7 +83,7 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
     ctx.beginPath(); ctx.moveTo(247, y - 18); ctx.lineTo(238 + stride, y - 3)
     ctx.moveTo(253, y - 18); ctx.lineTo(263 - stride, y - 3); ctx.stroke()
     ctx.fillStyle = '#e8b4b8'; ctx.fillRect(232 + stride, y - 5, 12, 5); ctx.fillRect(257 - stride, y - 5, 12, 5)
-    ctx.fillStyle = run.slow > 0 ? '#e99c87' : '#b8a4db'; ctx.fillRect(240, y - 46, 21, 24)
+    ctx.fillStyle = run.slow > 0 || run.rockSlow > 0 ? '#e99c87' : '#b8a4db'; ctx.fillRect(240, y - 46, 21, 24)
     ctx.fillStyle = '#334c4f'; ctx.fillRect(240, y - 23, 21, 9)
     ctx.fillStyle = '#c99470'; ctx.beginPath(); ctx.arc(251, y - 57, 12, 0, Math.PI * 2); ctx.fill()
     ctx.fillStyle = '#292321'
@@ -98,6 +97,7 @@ export function Scene({ run, active }: { run: Run; active: boolean }) {
     ctx.fillStyle = '#30282c'; ctx.fillRect(248, y - 59, 1.5, 2); ctx.fillRect(259, y - 59, 1.5, 2)
     ctx.strokeStyle = '#784b3c'; ctx.lineWidth = 1.5
     ctx.beginPath(); ctx.arc(255, y - 53, 3, .2, 1.5); ctx.stroke()
+    ctx.restore()
   }, [run, active])
-  return <canvas ref={ref} className="scene" role="img" aria-label="Sasha, a teenage explorer with light brown skin, black curly hair and glasses, escaping falling rocks and a rolling temple stone. Jump to clear blocking stones." />
+  return <canvas ref={ref} className="scene" role="img" aria-label="Sasha, a teenage explorer with light brown skin, black curly hair and glasses, escaping falling rocks and a rolling temple stone. Jump over stones or stop advancing to dodge rocks." />
 }

@@ -3,12 +3,18 @@
 A gentle jungle escape for practising middle-school maths. Play at
 https://xcorail.github.io/math-temple-run/.
 
-Jump over fallen stones with **Space**, **Up**, or the touch **Jump** button.
+Help Sasha jump over fallen stones with **Space**, **Up**, or the touch **Jump** button.
+**Left** stops Sasha's advance; **Right** resumes it. On touch screens, tap
+**Stop Sasha / Run Sasha**. Rocks and pursuing rubble continue while she waits:
+this is a tactical dodge, not a safe pause.
 **P** or **Escape** pauses the race. Each trail has four untimed puzzle gates:
 the runner and danger stop completely while answering. Correct steps give a
 forward boost and more breathing room; wrong steps cause a brief slowdown.
 Missed jumps stop forward movement at the stone until you jump over it; danger
-keeps approaching. Falling debris is visible on every trail, including the first.
+keeps approaching. A falling rock appears every 4.5 seconds after the first
+1.2 seconds, on every trail. Rocks can hit Sasha, including while she jumps.
+A hit makes her flash for one second before a 2.5-second slowdown; the same
+rock cannot hit twice. Full pause and puzzle gates freeze all hazard timers.
 Sasha is a teenage explorer with light brown skin, black curls, and glasses.
 The early equation steps ask you to choose between two operations before
 entering a numerical answer. Both kinds of mistakes appear in the final review.
@@ -60,7 +66,8 @@ Keeping the dependencies small makes this static game easy to maintain.
 - Add seeded cases to `tests/math.test.ts` that independently verify each
   generated solution against the displayed equation, plus edge-case answer checks.
 - `src/game.ts` owns race physics and checkpoint timing; `src/Scene.tsx` draws
-  scenery; `src/App.tsx` connects questions, controls, and reviews. Gameplay tests
+  scenery using `fallingRocks(run)` from the physics module (the same positions
+  used for collisions); `src/App.tsx` connects questions, controls, and reviews. Gameplay tests
   live in `tests/game.test.ts`. Learning content does not need physics changes.
   `src/audio.ts` owns the original melody and synthesised wave ambience.
 

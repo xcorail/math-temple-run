@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { checkAnswers, format, levels } from './math'
 import type { Problem, Step } from './math'
-import { advance, FINISH, newRun, resume, reward } from './game'
+import { advance, FINISH, newRun, resume, reward, setMoving } from './game'
 import type { Run } from './game'
 import { Scene } from './Scene'
 import { TempleAudio } from './audio'
@@ -84,6 +84,9 @@ function App() {
   const jump = () => {
     if (active && runRef.current.jumpTime === 0) updateRun({ ...runRef.current, jumpTime: .9 })
   }
+  const toggleMovement = () => {
+    if (active) updateRun(setMoving(runRef.current, !runRef.current.moving))
+  }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (screen !== 'play' || runRef.current.status !== 'running') return
@@ -95,6 +98,13 @@ function App() {
         }
       }
       if (event.code === 'KeyP' || event.code === 'Escape') setPaused(value => !value)
+      if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+        event.preventDefault()
+        if (!paused) {
+          const next = setMoving(runRef.current, event.code === 'ArrowRight')
+          runRef.current = next; setRun(next)
+        }
+      }
     }
     const hidden = () => { if (document.hidden && screen === 'play') setPaused(true) }
     window.addEventListener('keydown', key); document.addEventListener('visibilitychange', hidden)
@@ -160,8 +170,8 @@ function App() {
     {screen === 'home' ? <>
       <section className="intro">
         <div><p className="eyebrow">YOUR NEXT ADVENTURE STARTS HERE</p><h1>Outrun the rubble.<br /><em>Find your x.</em></h1>
-          <p className="lede">An ancient temple is waking up. Jump over fallen stones, solve the trail's puzzles, and make your escape.</p>
-          <button className="primary" onClick={() => start(0)}>Start the expedition <span aria-hidden="true">→</span></button>
+          <p className="lede">Help Sasha jump over obstacles and avoid falling rocks! Solve the temple's puzzles together and guide her to the exit.</p>
+          <button className="primary" onClick={() => start(0)}>Start Sasha's expedition <span aria-hidden="true">→</span></button>
           <p className="quiet">No clock on questions. Take your time. Mistakes are how we learn.</p>
         </div>
         <div className="hero-scene"><Scene run={{ ...newRun(), distance: 35, jumpTime: .45 }} active={false} /><span className="scene-label">FIELD NOTES / THE LOST TEMPLE</span></div>
@@ -172,14 +182,14 @@ function App() {
           <strong>{item.name}</strong><span>{item.subtitle}</span><span className="card-arrow" aria-hidden="true">↗</span>
         </button>)}</div>
       </section>
-      <section className="how-to"><div><strong>01 / Run & jump</strong><p>Space, ↑, or the Jump button. Stones block your path until you jump, while the rubble keeps coming.</p></div><div><strong>02 / Think in peace</strong><p>Everything pauses at a puzzle gate. Choose your operation, then calculate. Playful music turns to gentle waves while you think.</p></div><div><strong>03 / Learn & try again</strong><p>See every missed step and its worked solution after any escape, even if the rubble catches up.</p></div></section>
+      <section className="how-to"><div><strong>01 / Help Sasha dodge</strong><p>Space, ↑, or Jump clears stones. Use ← to stop Sasha and → to run again, or tap Stop / Run. Rocks and rubble keep moving! A rock hit makes Sasha flash for one second, then slows her briefly.</p></div><div><strong>02 / Think in peace</strong><p>P or Pause stops the whole game. Everything also pauses at a puzzle gate. Help Sasha choose an operation, then calculate while gentle waves play.</p></div><div><strong>03 / Learn & try again</strong><p>Review every missed step with Sasha after any escape, even if the rubble catches up. Try again together!</p></div></section>
     </> : screen === 'play' ? <>
       <div className="run-heading"><div><p className="eyebrow">TRAIL 0{levelIndex + 1} / {level.subtitle}</p><h1 className="small-title">{level.name}</h1></div>
         <button className="secondary" disabled={run.status !== 'running'} onClick={() => setPaused(value => !value)}>{paused ? 'Resume' : 'Pause'} <span className="key">P</span></button>
       </div>
       <div className="hud"><div><span>TO THE EXIT</span><strong>{Math.min(100, Math.floor(run.distance / FINISH * 100))}%</strong><progress value={run.distance} max={FINISH} aria-label="Distance to exit" /></div>
         <div><span>RUBBLE DISTANCE</span><strong>{run.gap < 35 ? 'Getting close!' : 'Room to breathe'}</strong><progress className="danger-meter" value={Math.max(0, run.gap)} max={140} aria-label="Distance from danger" /></div>
-        <div><span>PUZZLE GATES</span><strong>{run.checkpoint} / 4</strong><span className="hud-note">{run.status === 'question' ? 'Race paused. No timer.' : run.blocked !== null ? 'Path blocked! Jump to clear it.' : run.slow > 0 ? 'A small stumble. Keep going!' : 'Keep exploring.'}</span></div>
+        <div><span>PUZZLE GATES</span><strong>{run.checkpoint} / 4</strong><span className="hud-note">{run.status === 'question' ? 'Race paused. No timer.' : run.rockFlash > 0 ? 'Rock hit! Sasha is flashing.' : !run.moving ? 'Sasha stopped. Danger keeps coming!' : run.blocked !== null ? 'Path blocked! Help Sasha jump.' : run.slow > 0 || run.rockSlow > 0 ? 'Sasha is slowed briefly.' : 'Keep Sasha exploring.'}</span></div>
       </div>
       <div className={`game-window ${paused || run.status === 'question' ? 'still' : ''}`}><Scene run={run} active={active} />
         {paused && run.status === 'running' && <div className="pause-overlay"><h2>Take a breather.</h2><p>The temple can wait.</p><button className="primary" onClick={() => setPaused(false)}>Keep running</button></div>}
@@ -210,11 +220,13 @@ function App() {
           <p className="quiet" id="answer-help">Fractions don't need to be simplified. Exact decimals work too. Enter only the value, not "x =".</p>
           {invalid && <p className="input-error" id="input-error" role="alert">{invalid}</p>}
         </form>}
-      </section> : <div className="controls"><p><strong>{run.blocked !== null ? 'Path blocked! Jump over the stone.' : 'Watch for falling rocks & fallen stones.'}</strong><br /><span>Space or ↑ to jump · P to pause</span></p><button className="primary jump-button" disabled={!active} onPointerDown={event => { event.preventDefault(); jump() }} onClick={jump}>Jump <span aria-hidden="true">↑</span></button></div>}
+      </section> : <div className="controls"><p><strong>{run.blocked !== null ? 'Help Sasha jump over the stone!' : 'Help Sasha avoid falling rocks!'}</strong><br /><span>Space / ↑ jump · ← stop / → run · P pauses everything</span></p>
+        <div className="movement-controls"><button className="secondary movement-button" disabled={!active} aria-pressed={!run.moving} onClick={toggleMovement}>{run.moving ? 'Stop Sasha' : 'Run Sasha'}</button>
+          <button className="primary jump-button" disabled={!active} onPointerDown={event => { event.preventDefault(); jump() }} onClick={jump}>Jump <span aria-hidden="true">↑</span></button></div></div>}
       <button className="text-button" onClick={() => { updateRun({ ...runRef.current, status: 'lost' }); setScreen('review') }}>End run & review</button>
     </> : <>
       <section className="review-intro"><p className="eyebrow">EXPEDITION FIELD NOTES / {level.name}</p><h1>{run.status === 'won' ? 'You made it out.' : 'Every explorer tries again.'}</h1>
-        <p className="lede">{run.status === 'won' ? 'A little braver. A little better at maths.' : 'The trail ended, but the learning keeps going. There is no penalty for trying again.'}</p>
+        <p className="lede">{run.status === 'won' ? 'You helped Sasha escape! A little braver. A little better at maths.' : 'Sasha can try again with you. The trail ended, but the learning keeps going.'}</p>
         <div className="review-stats"><span><strong>{attempts.filter(a => a.correct).length}/{attempts.length}</strong> steps correct</span><span><strong>{misses.length}</strong> learning moments</span><span><strong>{run.checkpoint}/4</strong> gates passed</span></div>
         <div className="review-actions"><button className="primary" onClick={() => start(run.status === 'won' && levelIndex < levels.length - 1 ? levelIndex + 1 : levelIndex)}>{run.status === 'won' && levelIndex < levels.length - 1 ? 'Explore the next trail' : 'Try this trail again'}</button><button className="secondary" onClick={() => setScreen('home')}>All trails</button></div>
       </section>
