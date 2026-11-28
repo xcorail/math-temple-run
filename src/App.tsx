@@ -209,8 +209,8 @@ function App() {
           {previous.operation && <p>You chose: <strong>{previous.operation}</strong>
             {previous.operation !== previous.step.operation?.options[previous.step.operation.correct] &&
               <>. Correct operation: <strong>{previous.step.operation?.options[previous.step.operation.correct]}</strong></>}</p>}
-          <p>Your answer: {previous.step.labels.map((label, i) => `${label}: ${previous.inputs[i]}`).join(', ')}.
-            {' '}Correct answer: <strong>{previous.step.labels.map((label, i) => `${label}: ${format(previous.step.answers[i])}`).join(', ')}</strong></p>
+          <p>Your answer: {previous.step.labels.map((label, i) => previous.step.labels.length > 1 ? `${label}: ${previous.inputs[i]}` : previous.inputs[i]).join(', ')}.
+            {' '}Correct answer: <strong>{previous.step.labels.map((label, i) => previous.step.labels.length > 1 ? `${label}: ${format(previous.step.answers[i])}` : format(previous.step.answers[i])).join(', ')}</strong></p>
         </div>)}
         <p>{problem.steps.length > 1 && <strong>Step {stepIndex + 1} of {problem.steps.length}. </strong>}{currentStep.prompt}</p>
         {currentStep.operation && !operationReady ? <div className="operation-panel">
