@@ -38,7 +38,21 @@ async function answer(page: Page, values: string[]) {
   for (let i = 0; i < values.length; i++) await page.locator(`#answer-${i}`).fill(values[i])
   await page.getByRole('button', { name: 'Check answer' }).click()
 }
+function slopeOf(line: string) {
+  const match = /^y = (-?)(?:\((\d+)\/(\d+)\)|(\d*))x/.exec(line)!
+  const sign = match[1] ? -1 : 1
+  return match[2] ? [sign * Number(match[2]), Number(match[3])] : [sign * Number(match[4] || 1), 1]
+}
+function relation(equation: string) {
+  const [[a, b], [c, d]] = equation.split(/\n+/).map(slopeOf)
+  return a * d === c * b ? 'Parallel' : a * c === -b * d ? 'Perpendicular' : 'Neither'
+}
 function solution(equation: string): string[] {
+  const points = /^Line through \((-?\d+), (-?\d+)\) and \((-?\d+), (-?\d+)\)$/.exec(equation)
+  if (points) {
+    const [x1, y1, x2, y2] = points.slice(1).map(Number)
+    return [`${y2 - y1}/${x2 - x1}`, `${y1 * (x2 - x1) - (y2 - y1) * x1}/${x2 - x1}`]
+  }
   const system = /^(\d+)x \+ (\d+)y = (-?\d+)\n\d+x - \d+y = (-?\d+)$/.exec(equation)
   if (system) {
     const x = (Number(system[3]) + Number(system[4])) / (2 * Number(system[1]))
@@ -62,17 +76,25 @@ function solution(equation: string): string[] {
   const linear = /^(\d*)x ([+-]) (\d+) = (-?\d+)$/.exec(equation)!
   return [`${(Number(linear[4]) - Number(linear[3]) * (linear[2] === '-' ? -1 : 1)) / Number(linear[1] || 1)}`]
 }
-test('all six trails can be escaped using independently calculated answers', async ({ page }) => {
+test('every trail can be escaped using independently calculated answers', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install()
   await page.goto('./')
-  for (let level = 0; level < 6; level++) {
+  const trails = await page.locator('.level-card').count()
+  expect(trails).toBe(8)
+  for (let level = 0; level < trails; level++) {
     await page.locator('.level-card').nth(level).click()
     while (await page.locator('.review-intro').count() === 0) {
       await moveToGate(page)
       if (await page.locator('.review-intro').count()) break
       const equation = (await page.locator('.question-panel .equation').innerText()).trim()
+      if (await page.locator('.answer-choices').count()) {
+        await page.locator('.answer-choices button', { hasText: relation(equation) }).click()
+        await expect(page.getByRole('status')).toContainText('Nicely done')
+        await page.locator('.feedback button').click()
+        continue
+      }
       let values = solution(equation)
       const prompt = await page.locator('.question-panel > p').innerText()
       if (prompt.includes('First isolate')) {
@@ -285,3 +307,26 @@ test('visible debris animates while blocked and audio switches between running, 
     await expect(page.locator('.step-history')).toHaveCount(0)
   })
   })
+test('line trails explain wrong slope answers and wrong line relations in the review', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('./')
+  await page.locator('.level-card').nth(6).click()
+  await moveToGate(page)
+  await answer(page, ['1000', '1000'])
+  await expect(page.locator('.feedback')).toContainText('Correct answer: m:')
+  await page.locator('.feedback button').click()
+  await page.getByRole('button', { name: 'End run & review' }).click()
+  await expect(page.locator('.review-card').first()).toContainText('Slope: m = (change in y) / (change in x)')
+  await page.getByRole('button', { name: 'All trails' }).click()
+  await page.locator('.level-card').nth(7).click()
+  await moveToGate(page)
+  const equation = (await page.locator('.question-panel .equation').innerText()).trim()
+  const right = relation(equation)
+  const wrong = ['Parallel', 'Perpendicular', 'Neither'].find(option => option !== right)!
+  await page.locator('.answer-choices button', { hasText: wrong }).click()
+  await expect(page.locator('.feedback')).toContainText(`Correct answer: ${right}`)
+  await page.locator('.feedback button').click()
+  await page.getByRole('button', { name: 'End run & review' }).click()
+  await expect(page.locator('.answer-comparison').first()).toContainText(`Your answer: ${wrong}`)
+  await expect(page.locator('.review-card').first()).toContainText('Perpendicular slopes multiply to -1')
+})

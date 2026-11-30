@@ -23,9 +23,10 @@ entering a numerical answer. Both kinds of mistakes appear in the final review.
 Later guided stages keep the earlier operation and numerical answer visible,
 including corrections when the earlier answer was wrong.
 Every run ends with a worked review of all missed steps, even when you lose or
-end the run early. Six freely selectable trails cover one-step equations,
+end the run early. Eight freely selectable trails cover one-step equations,
 two-step equations, fraction addition/subtraction, mixed practice, substitution,
-and elimination. There are no accounts, backend, analytics, or external fonts.
+elimination, slope-intercept form from two points (enter m and b), and
+classifying two y = mx + b lines as parallel, perpendicular, or neither. There are no accounts, backend, analytics, or external fonts.
 Only completed trail IDs are saved in device-local storage; answers are not stored.
 Original Web Audio music starts after a play button is pressed. Running has a
 bright, bouncy swung melody; untimed puzzles have gentle wave sounds. **Sound on/off** controls
@@ -59,6 +60,8 @@ Keeping the dependencies small makes this static game easy to maintain.
   Guided steps can also have `operation: { options: [choice, choice], correct: index }`.
   Shuffle the correct operation's position and avoid revealing it in the prompt
   or title. The numerical answer follows the operation selection.
+  A step answered by a choice instead of typed values uses `labels: []`,
+  `answers: []`, and `choice: { options, correct }` (see `lineRelation`).
   Never evaluate answer strings as JavaScript.
 - Add a generator and a `Level` to `levels`. Guided problems can have multiple
   steps; later challenges use a final answer or separate x and y inputs.
@@ -85,7 +88,9 @@ base path; update it when changing the repository name.
 ## First-version scope
 
 Equations use integer solutions and nonzero positive coefficients; fractions
-include negative results, and systems have unique integer solutions. Each run
+include negative results, and systems have unique integer solutions. Line
+trails use integer points with negative and fractional slopes (never vertical
+lines); parallel pairs always have different y-intercepts, so lines never coincide. Each run
 practises a selected trail; escaping offers the next trail. All trails remain
 open for classroom flexibility. Reviews are in-memory until a new run or reload.
 The moving game can be paused at any time; reduced-motion settings remove

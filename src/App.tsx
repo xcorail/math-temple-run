@@ -133,6 +133,16 @@ function App() {
     updateRun(reward(runRef.current, correct))
     setOperationFeedback(correct)
   }
+  const chooseAnswer = (index: number) => {
+    if (!problem || !currentStep?.choice || feedback) return
+    const { options, correct: expected } = currentStep.choice
+    const correct = index === expected
+    setInputs([options[index]])
+    setAttempts(previous => [...previous, { equation: problem.equation, step: currentStep, inputs: [options[index]], correct,
+      operationAnswer: { actual: options[index], expected: options[expected] } }])
+    updateRun(reward(runRef.current, correct))
+    setFeedback({ correct, answer: options[expected] })
+  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!currentStep || !problem || feedback || (currentStep.operation && !operationReady)) return
@@ -183,7 +193,7 @@ function App() {
         </div>
         <div className="hero-scene"><Scene run={{ ...newRun(), distance: 35, jumpTime: .45 }} active={false} /><span className="scene-label">FIELD NOTES / THE LOST TEMPLE</span></div>
       </section>
-      <section className="trail-section"><div className="section-heading"><h2>Choose your trail</h2><span>6 trails · 4 puzzle gates each</span></div>
+      <section className="trail-section"><div className="section-heading"><h2>Choose your trail</h2><span>{levels.length} trails · 4 puzzle gates each</span></div>
         <div className="level-grid">{levels.map((item, index) => <button className="level-card" key={item.id} onClick={() => start(index)}>
           <span className="level-number">0{index + 1}<span>{completed.includes(item.id) ? 'ESCAPED' : item.guided ? 'GUIDED' : 'CHALLENGE'}</span></span>
           <strong>{item.name}</strong><span>{item.subtitle}</span><span className="card-arrow" aria-hidden="true">↗</span>
@@ -226,6 +236,10 @@ function App() {
         </div> : feedback ? <div className="feedback" role="status"><h3>{feedback.correct ? 'Nicely done! A little boost for the trail.' : 'Not quite. You found something to learn.'}</h3>
           {!feedback.correct && <><p>Correct answer: <strong>{feedback.answer}</strong></p><ol>{currentStep.explanation.map((line, i) => <li key={i}>{line}</li>)}</ol><p>A 4-second slowdown when running resumes. This step is also saved for your review.</p></>}
           <button className="primary" autoFocus onClick={continueRun}>{stepIndex + 1 < problem.steps.length ? 'Next step' : 'Back to the trail'} <span aria-hidden="true">→</span></button>
+        </div> : currentStep.choice ? <div className="operation-panel">
+          <h3>Choose your answer</h3>
+          <div className="answer-choices">{currentStep.choice.options.map((option, index) =>
+            <button className="secondary" key={option} onClick={() => chooseAnswer(index)}>{index + 1}. {option}</button>)}</div>
         </div> : <form onSubmit={submit} noValidate>
           <div className="answer-row">{currentStep.labels.map((label, i) => <label key={`${stepIndex}-${label}`} htmlFor={`answer-${i}`}>{label}
             <input id={`answer-${i}`} type="text" inputMode="text" autoComplete="off" spellCheck={false} placeholder="e.g. -3 or 2/5" value={inputs[i] ?? ''}

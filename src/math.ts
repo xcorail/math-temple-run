@@ -5,6 +5,7 @@ export type Step = {
   answers: Rational[]
   explanation: string[]
   operation?: { options: [string, string]; correct: number }
+  choice?: { options: string[]; correct: number }
 }
 export type Problem = { title: string; equation: string; steps: Step[] }
 export type Level = {
@@ -158,6 +159,78 @@ function system(random: () => number, elimination: boolean): Problem {
     }],
   }
 }
+const times = (a: Rational, b: Rational) => rational(a.n * b.n, a.d * b.d)
+const same = (a: Rational, b: Rational) => a.n === b.n && a.d === b.d
+function slopeTerm(m: Rational): string {
+  if (m.d === 1) return m.n === 1 ? 'x' : m.n === -1 ? '-x' : `${m.n}x`
+  return `${m.n < 0 ? '-' : ''}(${Math.abs(m.n)}/${m.d})x`
+}
+export function lineText(m: Rational, b: Rational): string {
+  if (m.n === 0) return `y = ${format(b)}`
+  return `y = ${slopeTerm(m)}${b.n === 0 ? '' : ` ${b.n < 0 ? '-' : '+'} ${format(rational(Math.abs(b.n), b.d))}`}`
+}
+function randomSlope(random: () => number): Rational {
+  return rational(integer(random, 1, 5) * (random() < .5 ? -1 : 1), integer(random, 1, 4))
+}
+function slopeIntercept(random: () => number): Problem {
+  const m = randomSlope(random)
+  const b = rational(integer(random, -6, 6))
+  const k1 = integer(random, -3, 2)
+  const k2 = k1 + integer(random, 1, 3)
+  const [x1, x2] = [k1 * m.d, k2 * m.d]
+  const [y1, y2] = [m.n * k1 + b.n, m.n * k2 + b.n]
+  return {
+    title: 'Find the line through two points',
+    equation: `Line through (${x1}, ${y1}) and (${x2}, ${y2})`,
+    steps: [{
+      prompt: 'Write the line as y = mx + b. Enter the slope m and the y-intercept b.',
+      labels: ['m', 'b'], answers: [m, b],
+      explanation: [
+        `Slope: m = (change in y) / (change in x) = (${y2} - (${y1})) / (${x2} - (${x1})) = ${y2 - y1}/${x2 - x1} = ${format(m)}.`,
+        `Put one point into y = mx + b: ${y1} = ${format(m)} × (${x1}) + b, so ${y1} = ${format(times(m, rational(x1)))} + b.`,
+        `Solve for b: b = ${y1} - (${format(times(m, rational(x1)))}) = ${format(b)}.`,
+        `The line is ${lineText(m, b)}. Check the other point: ${format(m)} × (${x2}) + (${format(b)}) = ${y2}.`,
+      ],
+    }],
+  }
+}
+export const relations = ['Parallel', 'Perpendicular', 'Neither'] as const
+function lineRelation(random: () => number): Problem {
+  const m1 = randomSlope(random)
+  const b1 = rational(integer(random, -6, 6))
+  const kind = integer(random, 0, 2)
+  const negativeReciprocal = rational(-m1.d, m1.n)
+  let m2 = m1
+  if (kind === 1) m2 = negativeReciprocal
+  else if (kind === 2) {
+    const tricky = [rational(-m1.n, m1.d), rational(m1.d, m1.n)]
+    do m2 = random() < .6 ? tricky[integer(random, 0, 1)] : randomSlope(random)
+    while (same(m2, m1) || same(m2, negativeReciprocal))
+  }
+  let b2 = rational(integer(random, -6, 6))
+  if (kind === 0 && same(b2, b1)) b2 = rational(b1.n === 6 ? -2 : b1.n + 3)
+  const product = times(m1, m2)
+  const reason = kind === 0
+    ? `The slopes are equal and the y-intercepts are different (${format(b1)} and ${format(b2)}), so the lines never meet: they are parallel.`
+    : kind === 1
+      ? `${format(m1)} × ${format(m2)} = -1. The slopes are negative reciprocals (flip the fraction and change the sign), so the lines are perpendicular.`
+      : `The slopes are different, so the lines are not parallel. ${format(m1)} × ${format(m2)} = ${format(product)}, not -1, so they are not perpendicular either: neither.`
+  return {
+    title: 'Compare the two lines',
+    equation: `${lineText(m1, b1)}\n${lineText(m2, b2)}`,
+    steps: [{
+      prompt: 'Are these lines parallel, perpendicular, or neither?',
+      labels: [], answers: [],
+      choice: { options: [...relations], correct: kind },
+      explanation: [
+        `In y = mx + b, the slope m is the number in front of x. Line 1: m = ${format(m1)}. Line 2: m = ${format(m2)}.`,
+        'Rules: parallel lines have equal slopes (and different b). Perpendicular slopes multiply to -1.',
+        `Compare: ${format(m1)} ${same(m1, m2) ? '=' : '≠'} ${format(m2)}${same(m1, m2) ? '' : `, and ${format(m1)} × ${format(m2)} = ${format(product)}`}.`,
+        reason,
+      ],
+    }],
+  }
+}
 export const levels: Level[] = [
   { id: 'balance', name: 'The vine trail', subtitle: 'One-step equations', guided: true,
     generate: (r = Math.random) => r() < .5 ? equation(r, false, true) : multiply(r) },
@@ -171,4 +244,8 @@ export const levels: Level[] = [
     generate: (r = Math.random) => system(r, false) },
   { id: 'elimination', name: 'The mirror pools', subtitle: 'Systems: elimination', guided: false,
     generate: (r = Math.random) => system(r, true) },
+  { id: 'slope', name: 'The leaning bridge', subtitle: 'Slope & y-intercept', guided: false,
+    generate: (r = Math.random) => slopeIntercept(r) },
+  { id: 'lines', name: 'The crossing beams', subtitle: 'Parallel or perpendicular', guided: false,
+    generate: (r = Math.random) => lineRelation(r) },
 ]

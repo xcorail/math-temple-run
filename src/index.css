@@ -104,6 +104,8 @@ input:focus { outline: 2px solid var(--green); outline-offset: 2px; }
 .operation-panel { border-top: 1px solid var(--line); padding-top: 8px; }
 .operation-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .operation-choices button { text-align: left; line-height: 1.5; }
+.answer-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.answer-choices button { text-align: left; line-height: 1.5; }
 ol { padding-left: 24px; }
 li { padding: 5px 0 5px 6px; font-size: 14px; line-height: 1.7; }
 .review-intro { padding: 50px 0 30px; }
@@ -166,7 +168,7 @@ details summary { padding: 18px 0; cursor: pointer; font-size: 14px; }
   .answer-row { gap: 12px; }
   .answer-row label { min-width: 110px; }
   .answer-row button { width: 100%; }
-  .operation-choices { grid-template-columns: 1fr; }
+  .operation-choices, .answer-choices { grid-template-columns: 1fr; }
   .review-intro h1 { font-size: 37px; }
   .review-stats { gap: 25px; }
   .review-card { padding: 20px 16px; }

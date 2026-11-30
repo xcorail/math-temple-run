@@ -40,6 +40,8 @@ test('generated equation and fraction solutions satisfy the displayed question',
         const [x, y] = final.answers.map(a => a.n / a.d)
         assert.equal(Number(match[1]) * x + Number(match[2]) * y, Number(match[3]))
         assert.equal(Number(match[1]) * x - Number(match[2]) * y, Number(match[4]))
+      } else if (level.id === 'slope' || level.id === 'lines') {
+        continue
       } else if (problem.equation.includes('x')) {
         const answer = final.answers[0].n
         const division = /^x\/(\d+) = (-?\d+)$/.exec(problem.equation)
@@ -103,4 +105,49 @@ test('guided operations have two choices and independently correct inverse opera
     }
   }
   assert.deepEqual([...positions].sort(), [0, 1])
+})
+function parseLine(text: string) {
+  const match = /^y = (-?)(?:\((\d+)\/(\d+)\)|(\d*))x(?: ([+-]) (\d+))?$/.exec(text)!
+  const sign = match[1] ? -1 : 1
+  const m = match[2] ? sign * Number(match[2]) / Number(match[3]) : sign * Number(match[4] || 1)
+  const b = match[5] ? Number(match[6]) * (match[5] === '-' ? -1 : 1) : 0
+  return { m, b }
+}
+test('slope-intercept answers pass through both displayed points, including negative and fractional slopes', () => {
+  const random = randomSeed(311)
+  const level = levels.find(item => item.id === 'slope')!
+  let fractional = false, negative = false
+  for (let i = 0; i < 400; i++) {
+    const problem = level.generate(random)
+    const [x1, y1, x2, y2] = /^Line through \((-?\d+), (-?\d+)\) and \((-?\d+), (-?\d+)\)$/.exec(problem.equation)!.slice(1).map(Number)
+    const step = problem.steps[0]
+    assert.deepEqual(step.labels, ['m', 'b'])
+    const [m, b] = step.answers
+    assert.notEqual(x1, x2)
+    assert.deepEqual(m, rational(y2 - y1, x2 - x1))
+    assert.equal(y1 * m.d * b.d, (m.n * x1 * b.d + b.n * m.d))
+    assert.equal(y2 * m.d * b.d, (m.n * x2 * b.d + b.n * m.d))
+    assert.equal(checkAnswers([`${y2 - y1}/${x2 - x1}`, format(b)], step.answers), 'correct')
+    fractional ||= m.d > 1
+    negative ||= m.n < 0
+  }
+  assert.ok(fractional && negative)
+})
+test('line relations are classified from the displayed equations and never coincide', () => {
+  const random = randomSeed(902)
+  const level = levels.find(item => item.id === 'lines')!
+  const seen = new Set<string>()
+  for (let i = 0; i < 600; i++) {
+    const problem = level.generate(random)
+    const [first, second] = problem.equation.split('\n').map(parseLine)
+    const step = problem.steps[0]
+    const expected = Math.abs(first.m - second.m) < 1e-9 ? 'Parallel'
+      : Math.abs(first.m * second.m + 1) < 1e-9 ? 'Perpendicular' : 'Neither'
+    assert.ok(!(Math.abs(first.m - second.m) < 1e-9 && first.b === second.b), problem.equation)
+    assert.deepEqual(step.choice!.options, ['Parallel', 'Perpendicular', 'Neither'])
+    assert.equal(step.choice!.options[step.choice!.correct], expected, problem.equation)
+    assert.ok(step.explanation.length >= 3)
+    seen.add(expected)
+  }
+  assert.equal(seen.size, 3)
 })
