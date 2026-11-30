@@ -90,7 +90,8 @@ base path; update it when changing the repository name.
 Equations use integer solutions and nonzero positive coefficients; fractions
 include negative results, and systems have unique integer solutions. Line
 trails use integer points with negative and fractional slopes (never vertical
-lines); parallel pairs always have different y-intercepts, so lines never coincide. Each run
+lines), and gate 1 of each line trail always has a non-integer slope
+(`FRACTIONAL_SLOPE_GATE`); parallel pairs always have different y-intercepts, so lines never coincide. Each run
 practises a selected trail; escaping offers the next trail. All trails remain
 open for classroom flexibility. Reviews are in-memory until a new run or reload.
 The moving game can be paused at any time; reduced-motion settings remove

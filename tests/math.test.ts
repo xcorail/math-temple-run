@@ -151,3 +151,19 @@ test('line relations are classified from the displayed equations and never coinc
   }
   assert.equal(seen.size, 3)
 })
+test('every run of each line trail shows a non-integer fractional slope at a gate', () => {
+  const random = randomSeed(4242)
+  const isFraction = (value: number) => Math.abs(value - Math.round(value)) > 1e-9
+  const displayedSlopes = (id: string, equation: string) => {
+    if (id === 'lines') return equation.split('\n').map(line => parseLine(line).m)
+    const [x1, y1, x2, y2] = /^Line through \((-?\d+), (-?\d+)\) and \((-?\d+), (-?\d+)\)$/.exec(equation)!.slice(1).map(Number)
+    return [(y2 - y1) / (x2 - x1)]
+  }
+  for (const id of ['slope', 'lines']) {
+    const level = levels.find(item => item.id === id)!
+    for (let run = 0; run < 300; run++) {
+      const gates = [0, 1, 2, 3].map(gate => displayedSlopes(id, level.generate(random, gate).equation))
+      assert.ok(gates[0].some(isFraction), `${id} gate 1: ${gates[0]}`)
+    }
+  }
+})

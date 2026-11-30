@@ -67,7 +67,7 @@ function App() {
       setRun(next)
       if (next.status === 'running') frame = requestAnimationFrame(tick)
       else if (next.status === 'question') {
-        const generated = level.generate()
+        const generated = level.generate(Math.random, next.checkpoint)
         setProblem(generated); setStepIndex(0); setInputs(generated.steps[0].labels.map(() => ''))
         setOperationReady(false); setOperationFeedback(null)
         setSelectedOperation(null); setStepHistory([])

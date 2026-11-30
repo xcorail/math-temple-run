@@ -13,7 +13,8 @@ export type Level = {
   name: string
   subtitle: string
   guided: boolean
-  generate: (random?: () => number) => Problem
+  /** gate is the 0-based puzzle gate in the current run, for levels that pin a challenge to a gate. */
+  generate: (random?: () => number, gate?: number) => Problem
 }
 
 export function gcd(a: number, b: number): number {
@@ -169,11 +170,16 @@ export function lineText(m: Rational, b: Rational): string {
   if (m.n === 0) return `y = ${format(b)}`
   return `y = ${slopeTerm(m)}${b.n === 0 ? '' : ` ${b.n < 0 ? '-' : '+'} ${format(rational(Math.abs(b.n), b.d))}`}`
 }
-function randomSlope(random: () => number): Rational {
-  return rational(integer(random, 1, 5) * (random() < .5 ? -1 : 1), integer(random, 1, 4))
+export function randomSlope(random: () => number, fractional = false): Rational {
+  let m: Rational
+  do m = rational(integer(random, 1, 5) * (random() < .5 ? -1 : 1), integer(random, fractional ? 2 : 1, 4))
+  while (fractional && m.d === 1)
+  return m
 }
-function slopeIntercept(random: () => number): Problem {
-  const m = randomSlope(random)
+// The first gate of the line trails always uses a non-integer slope.
+export const FRACTIONAL_SLOPE_GATE = 0
+function slopeIntercept(random: () => number, fractional = false): Problem {
+  const m = randomSlope(random, fractional)
   const b = rational(integer(random, -6, 6))
   const k1 = integer(random, -3, 2)
   const k2 = k1 + integer(random, 1, 3)
@@ -195,8 +201,8 @@ function slopeIntercept(random: () => number): Problem {
   }
 }
 export const relations = ['Parallel', 'Perpendicular', 'Neither'] as const
-function lineRelation(random: () => number): Problem {
-  const m1 = randomSlope(random)
+function lineRelation(random: () => number, fractional = false): Problem {
+  const m1 = randomSlope(random, fractional)
   const b1 = rational(integer(random, -6, 6))
   const kind = integer(random, 0, 2)
   const negativeReciprocal = rational(-m1.d, m1.n)
@@ -245,7 +251,7 @@ export const levels: Level[] = [
   { id: 'elimination', name: 'The mirror pools', subtitle: 'Systems: elimination', guided: false,
     generate: (r = Math.random) => system(r, true) },
   { id: 'slope', name: 'The leaning bridge', subtitle: 'Slope & y-intercept', guided: false,
-    generate: (r = Math.random) => slopeIntercept(r) },
+    generate: (r = Math.random, gate) => slopeIntercept(r, gate === FRACTIONAL_SLOPE_GATE) },
   { id: 'lines', name: 'The crossing beams', subtitle: 'Parallel or perpendicular', guided: false,
-    generate: (r = Math.random) => lineRelation(r) },
+    generate: (r = Math.random, gate) => lineRelation(r, gate === FRACTIONAL_SLOPE_GATE) },
 ]
